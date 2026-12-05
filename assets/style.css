@@ -57,6 +57,11 @@ h1 {
     line-height: 1.55;
 }
 
+.notice.small {
+    margin: 14px 0 0;
+    font-size: 0.78rem;
+}
+
 .notice a,
 .nojs a {
     color: var(--accent);

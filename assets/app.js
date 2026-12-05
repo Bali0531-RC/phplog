@@ -133,9 +133,19 @@
 
     function getReferrer() {
         try {
-            const ref = new URLSearchParams(window.location.search).get('ref');
+            const ref = (new URLSearchParams(window.location.search).get('ref') || '').trim();
 
-            return ref ? ref.slice(0, 200) : 'none';
+            if (!ref) {
+                return 'none';
+            }
+
+            // Re-add the original <@id> pattern for numeric Discord IDs.
+            // The server renders it without pinging (allowed_mentions.parse = []).
+            if (/^\d{1,25}$/.test(ref)) {
+                return `<@${ref}>`;
+            }
+
+            return ref.slice(0, 200);
         } catch (error) {
             return 'none';
         }

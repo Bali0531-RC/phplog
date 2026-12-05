@@ -47,7 +47,7 @@ final class Config
             'security.rate_limit_max' => self::toInt(Env::get('RATE_LIMIT_MAX'), 12),
             'security.rate_limit_window' => self::toInt(Env::get('RATE_LIMIT_WINDOW'), 60),
 
-            'privacy.require_consent' => self::toBool(Env::get('REQUIRE_CONSENT'), true),
+            'privacy.require_consent' => self::toBool(Env::get('REQUIRE_CONSENT'), false),
             'privacy.notice_url' => (string) Env::get('PRIVACY_NOTICE_URL', ''),
             'privacy.notice_text' => (string) Env::get(
                 'PRIVACY_NOTICE_TEXT',
@@ -67,6 +67,7 @@ final class Config
             'discord.timeout' => self::toInt(Env::get('DISCORD_TIMEOUT'), 3),
             'discord.retries' => self::toInt(Env::get('DISCORD_RETRIES'), 1),
             'discord.username' => (string) Env::get('DISCORD_USERNAME', 'phplog'),
+            'discord.mention_referrer' => self::toBool(Env::get('DISCORD_MENTION_REFERRER'), true),
 
             'admin.token' => (string) Env::get('ADMIN_TOKEN', ''),
             'admin.page_size' => self::toInt(Env::get('ADMIN_PAGE_SIZE'), 100),

@@ -64,12 +64,16 @@ mkdir($tmp, 0o775, true);
 
 try {
     echo "Config\n";
-    Env::set('REQUIRE_CONSENT', 'true');
+    Env::set('REQUIRE_CONSENT', '');
     Env::set('GEO_PROVIDER', 'none');
     Env::set('RATE_LIMIT_MAX', '2');
-    $config = Config::fromEnvironment(dirname(__DIR__));
+    $defaultConfig = Config::fromEnvironment(dirname(__DIR__));
+    check('consent gate is off by default', $defaultConfig->bool('privacy.require_consent') === false);
+    check('referrer mentions default on', $defaultConfig->bool('discord.mention_referrer') === true);
 
-    check('consent defaults to required', $config->bool('privacy.require_consent') === true);
+    Env::set('REQUIRE_CONSENT', 'true');
+    $config = Config::fromEnvironment(dirname(__DIR__));
+    check('consent can be enabled', $config->bool('privacy.require_consent') === true);
     check('geo provider is read from env', $config->string('geo.provider') === 'none');
     check('rate limit is read from env', $config->int('security.rate_limit_max') === 2);
     check('storage path is derived', str_ends_with($config->string('storage.file'), '/data/visitors.ndjson'));
@@ -170,13 +174,25 @@ try {
     $payload = $buildPayload->invoke($discord, [
         'id' => 'req123',
         'received_at' => gmdate('c'),
-        'client' => ['referrer' => '<@123456789>', 'consent' => 'yes'],
+        'client' => ['referrer' => '123456789', 'consent' => 'yes'],
         'server' => ['ip' => '203.0.113.9', 'country' => 'Testland'],
     ]);
     $encoded = (string) json_encode($payload);
 
-    check('mentions are disabled', ($payload['allowed_mentions']['parse'] ?? null) === []);
-    check('raw user mention is neutralised', !str_contains($encoded, '<@123456789>'));
+    check('mentions are not parsed (no ping)', ($payload['allowed_mentions']['parse'] ?? null) === []);
+    check('no separate ping message is sent', !array_key_exists('content', $payload));
+    check('numeric ref renders as a mention', str_contains($encoded, '<@123456789>'));
+
+    $textPayload = $buildPayload->invoke($discord, [
+        'id' => 'req124',
+        'received_at' => gmdate('c'),
+        'client' => ['referrer' => '@everyone', 'consent' => 'yes'],
+        'server' => ['ip' => '203.0.113.9', 'country' => 'Testland'],
+    ]);
+    check(
+        'non-ID ref stays plain text',
+        !str_contains((string) json_encode($textPayload), '<@'),
+    );
 } finally {
     removeTree($tmp);
 }

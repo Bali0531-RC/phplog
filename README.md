@@ -16,11 +16,13 @@ admin viewer and a clear privacy gate.
 > - Tell people what you collect and why, and obtain consent where required.
 > - Never use this to identify, track, deanonymise or harass anyone.
 >
-> The original code auto-pinged arbitrary Discord user IDs extracted from a
-> `?ref=` URL parameter. That is a deanonymisation pattern and it has been
-> **removed**. Discord mentions are now disabled at the API level
-> (`allowed_mentions.parse = []`), so user-controlled content can never ping
-> anyone. The `referrer` value is stored as plain data only.
+> The original code sent a second message that pinged a user ID taken from a
+> `?ref=` URL parameter. That separate ping message has been **removed**.
+>
+> A `?ref=<id>` value is still rendered as a mention in the embed, but the
+> payload sets `allowed_mentions.parse = []`, so the mention is displayed
+> **without notifying anyone**. Set `DISCORD_MENTION_REFERRER=false` to render
+> the raw value as plain text instead.
 
 ---
 
@@ -35,10 +37,10 @@ admin viewer and a clear privacy gate.
 | Spam | None | Per-IP sliding-window rate limiting with `429` + `Retry-After` |
 | Geolocation | `http://ip-api.com` (plain HTTP) | HTTPS providers (`ipwho.is` default, `ipapi.co` optional), cached, timeout + graceful fallback |
 | Reverse DNS | Blocking `gethostbyaddr()` always on | Optional, off by default (it has no timeout) |
-| Discord | No timeouts, no error handling, user pings | cURL with timeouts/retries, embed limits enforced, mentions disabled |
+| Discord | No timeouts, no error handling, user pings | cURL with timeouts/retries, embed limits enforced, `?ref` rendered as a non-pinging mention |
 | Errors | Fatal / silent | Global exception handler, clean JSON errors, structured logs |
 | Logging | None | JSON-lines app log with levels, request IDs, rotation, secret redaction |
-| Consent | Silent collection | Consent gate + privacy notice (configurable) |
+| Consent | Silent collection | Optional consent gate (off by default for research) + privacy note |
 | Viewer | None | Token-protected `admin.php` with table + CSV export |
 | Front end | Inline JS, crashes without WebGL, blocks on slow APIs | External JS/CSS, strict CSP, per-API timeouts, always redirects |
 | Code | One procedural file | PSR-4 `App\` classes, strict types, small focused services |
@@ -57,9 +59,9 @@ cp .env.example .env
 php -S 127.0.0.1:8099 -t .
 ```
 
-Open <http://127.0.0.1:8099/>. The landing page shows the consent notice first;
-nothing is sent until the visitor clicks **Continue** (unless you set
-`REQUIRE_CONSENT=false`).
+Open <http://127.0.0.1:8099/>. By default the page collects immediately
+(research mode) and shows a small privacy note. Set `REQUIRE_CONSENT=true` if
+you want an explicit **Continue** click before anything is sent.
 
 Generate a strong admin token:
 
@@ -77,13 +79,16 @@ php tests/run.php
 
 ## How it works
 
-1. `index.php` renders the consent/wait page (`app/views/wait.php`).
-2. On consent, `assets/app.js` gathers bounded client hints with timeouts and
-   POSTs them to `log_user_info.php`.
+1. `index.php` renders the wait page (`app/views/wait.php`). If
+   `REQUIRE_CONSENT=true` it shows a **Continue** gate; otherwise it collects
+   straight away.
+2. `assets/app.js` gathers bounded client hints with timeouts and POSTs them to
+   `log_user_info.php`.
 3. The handler validates the request, applies the rate limit, enriches it with
    server-side data (real IP, HTTPS geolocation, headers), appends the record to
    the NDJSON store, optionally posts a Discord embed, and writes a structured
-   application log entry.
+   application log entry. A `?ref=<id>` value is rendered as a mention with
+   notifications suppressed.
 4. The browser redirects to `REDIRECT_URL` even if logging failed, so a broken
    third party never traps a visitor.
 
@@ -111,7 +116,7 @@ Each line in `storage/data/visitors.ndjson` is one JSON object:
     "screen_size": "1920 x 1080",
     "time_zone": "Europe/Berlin",
     "language": "en-US",
-    "consent": "yes"
+    "consent": "no"
   },
   "server": {
     "ip": "203.0.113.9",
@@ -158,7 +163,7 @@ environment variables (they take precedence).
 | `ALLOWED_ORIGINS` | empty | Exact origins; empty = same-origin only |
 | `RATE_LIMIT_MAX` | `12` | Requests per window per IP |
 | `RATE_LIMIT_WINDOW` | `60` | Window in seconds |
-| `REQUIRE_CONSENT` | `true` | Serve a consent gate; reject records without consent |
+| `REQUIRE_CONSENT` | `false` | `true` serves a consent gate and rejects records without consent |
 | `PRIVACY_NOTICE_TEXT` | built-in | Shown on the consent page |
 | `PRIVACY_NOTICE_URL` | empty | Optional link to your privacy policy |
 | `GEO_ENABLED` | `true` | Disable to skip all IP lookups |
@@ -171,6 +176,7 @@ environment variables (they take precedence).
 | `DISCORD_TIMEOUT` | `3` | Seconds |
 | `DISCORD_RETRIES` | `1` | Extra attempts on failure |
 | `DISCORD_USERNAME` | `phplog` | Webhook display name |
+| `DISCORD_MENTION_REFERRER` | `true` | Render `?ref=<id>` as a non-pinging mention |
 | `ADMIN_TOKEN` | empty | Empty = admin viewer disabled (404) |
 | `ADMIN_PAGE_SIZE` | `100` | Default rows in the viewer |
 | `REDIRECT_URL` | production site | Where visitors go after logging |

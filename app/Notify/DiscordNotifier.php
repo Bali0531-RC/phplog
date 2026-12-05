@@ -89,7 +89,7 @@ final class DiscordNotifier
             ['name' => 'Timezone / language', 'value' => ($client['time_zone'] ?? 'Unknown') . ' · ' . ($client['language'] ?? 'Unknown'), 'inline' => true],
             ['name' => 'Battery', 'value' => ($client['battery'] ?? 'Unknown') . ' · charging: ' . ($client['charging'] ?? 'Unknown'), 'inline' => true],
             ['name' => 'GPU', 'value' => (string) ($client['gpu'] ?? 'Unknown'), 'inline' => false],
-            ['name' => 'Referrer', 'value' => $this->neutraliseMentions((string) ($client['referrer'] ?? 'none')), 'inline' => false],
+            ['name' => 'Referrer', 'value' => $this->formatReferrer((string) ($client['referrer'] ?? 'none')), 'inline' => false],
             ['name' => 'Logged', 'value' => (string) ($record['received_at'] ?? '') . ' · `' . (string) ($record['id'] ?? '') . '`', 'inline' => false],
         ];
 
@@ -102,17 +102,38 @@ final class DiscordNotifier
                 'footer' => ['text' => 'phplog · ' . (string) ($record['id'] ?? '')],
                 'timestamp' => gmdate('c'),
             ]],
-            'allowed_mentions' => ['parse' => []],
+            // Empty parse still renders mentions but notifies nobody.
+            'allowed_mentions' => ['parse' => [], 'users' => []],
         ];
     }
 
-    private function neutraliseMentions(string $value): string
+    /**
+     * Turn a ?ref=<id> value into a Discord mention. Because the payload sets
+     * allowed_mentions.parse = [], this renders as a mention without pinging.
+     */
+    private function formatReferrer(string $value): string
     {
-        return str_replace(
-            ['<@', '@everyone', '@here'],
-            ['‹@', "@\u{200B}everyone", "@\u{200B}here"],
-            $value
-        );
+        $value = trim($value);
+
+        if ($value === '' || strcasecmp($value, 'none') === 0 || strcasecmp($value, 'no referrer') === 0) {
+            return 'none';
+        }
+
+        $value = mb_substr($value, 0, 512, 'UTF-8');
+
+        if (!$this->config->bool('discord.mention_referrer', true)) {
+            return $value;
+        }
+
+        if (preg_match('/^<@!?(\d{1,25})>$/', $value, $matches) === 1) {
+            return '<@' . $matches[1] . '>';
+        }
+
+        if (preg_match('/^\d{1,25}$/', $value) === 1) {
+            return '<@' . $value . '>';
+        }
+
+        return $value;
     }
 
     /**

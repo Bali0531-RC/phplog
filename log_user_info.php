@@ -54,7 +54,7 @@ try {
     $client = $app->normalizer->sanitizeClient($input);
 
     $consent = in_array($client['consent'] ?? '', ['1', 'true', 'yes'], true);
-    if ($config->bool('privacy.require_consent', true) && !$consent) {
+    if ($config->bool('privacy.require_consent', false) && !$consent) {
         $logger->notice('record rejected: consent missing', ['ip' => $ip]);
 
         throw new HttpException(403, 'Consent is required before data can be stored.', 'consent_required');
@@ -92,7 +92,7 @@ try {
 
     $record = $app->normalizer->buildRecord($client, $server);
     $record['meta'] = [
-        'consent_required' => $config->bool('privacy.require_consent', true),
+        'consent_required' => $config->bool('privacy.require_consent', false),
         'storage_backend' => 'ndjson',
     ];
 

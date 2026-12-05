@@ -8,7 +8,7 @@ declare(strict_types=1);
 $config = $app->config;
 $e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
-$requireConsent = $config->bool('privacy.require_consent', true);
+$requireConsent = $config->bool('privacy.require_consent', false);
 $noticeText = $config->string('privacy.notice_text');
 $noticeUrl = $config->string('privacy.notice_url');
 ?>
@@ -33,13 +33,16 @@ $noticeUrl = $config->string('privacy.notice_url');
         <div class="spinner" aria-hidden="true"></div>
         <h1><?= $requireConsent ? 'Before we continue' : 'Please wait a moment…' ?></h1>
 
+        <?php if ($noticeText !== ''): ?>
+            <p class="notice<?= $requireConsent ? '' : ' small' ?>"><?= $e($noticeText) ?></p>
+        <?php endif; ?>
+        <?php if ($noticeUrl !== ''): ?>
+            <p class="notice<?= $requireConsent ? '' : ' small' ?>">
+                <a href="<?= $e($noticeUrl) ?>" target="_blank" rel="noopener noreferrer">Read the privacy notice</a>
+            </p>
+        <?php endif; ?>
+
         <?php if ($requireConsent): ?>
-            <p class="notice"><?= $e($noticeText) ?></p>
-            <?php if ($noticeUrl !== ''): ?>
-                <p class="notice">
-                    <a href="<?= $e($noticeUrl) ?>" target="_blank" rel="noopener noreferrer">Read the privacy notice</a>
-                </p>
-            <?php endif; ?>
             <button type="button" class="button" id="consent-button">Continue</button>
             <p class="hint" id="status" role="status">Nothing is stored until you continue.</p>
         <?php else: ?>
