@@ -1,21 +1,26 @@
-# the composer package lock file and install directory
-# Commit your application's lock file http://getcomposer.org/doc/01-basic-usage.md#composer-lock-the-lock-file
-# You may choose to ignore a library lock file http://getcomposer.org/doc/02-libraries.md#lock-file
-# /composer.lock
-/fuel/vendor
+# Local configuration and secrets
+/.env
+/.env.*
+!/.env.example
 
-# the fuelphp document
-/docs/
+# Field-runtime data (never commit visitor data or logs)
+/storage/data/*
+!/storage/data/.gitkeep
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/ratelimit/*
+!/storage/ratelimit/.gitkeep
 
-# you may install these packages with `oil package`.
-# http://fuelphp.com/docs/packages/oil/package.html
-# /fuel/packages/auth/
-# /fuel/packages/email/
-# /fuel/packages/oil/
-# /fuel/packages/orm/
-# /fuel/packages/parser/
+# Legacy data file
+/user_data.json
 
-# dynamically generated files
-/fuel/app/logs/*/*/*
-/fuel/app/cache/*/*
-/fuel/app/config/crypt.php
+# Composer
+/vendor/
+/composer.lock
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.log

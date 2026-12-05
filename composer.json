@@ -1,0 +1,20 @@
+{
+    "name": "bali0531/phplog",
+    "description": "Consent-aware PHP visitor logger with structured logging, geolocation and an admin viewer.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.1",
+        "ext-curl": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "scripts": {
+        "test": "php tests/run.php"
+    }
+}

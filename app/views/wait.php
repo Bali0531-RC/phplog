@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+/** @var \App\App $app */
+/** @var string $redirect */
+
+$config = $app->config;
+$e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+$requireConsent = $config->bool('privacy.require_consent', true);
+$noticeText = $config->string('privacy.notice_text');
+$noticeUrl = $config->string('privacy.notice_url');
+?>
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title><?= $requireConsent ? 'Before you continue' : 'Please wait…' ?></title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main
+    class="wait"
+    id="wait"
+    data-log-endpoint="log_user_info.php"
+    data-redirect="<?= $e($redirect) ?>"
+    data-require-consent="<?= $requireConsent ? '1' : '0' ?>"
+>
+    <section class="card" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <h1><?= $requireConsent ? 'Before we continue' : 'Please wait a moment…' ?></h1>
+
+        <?php if ($requireConsent): ?>
+            <p class="notice"><?= $e($noticeText) ?></p>
+            <?php if ($noticeUrl !== ''): ?>
+                <p class="notice">
+                    <a href="<?= $e($noticeUrl) ?>" target="_blank" rel="noopener noreferrer">Read the privacy notice</a>
+                </p>
+            <?php endif; ?>
+            <button type="button" class="button" id="consent-button">Continue</button>
+            <p class="hint" id="status" role="status">Nothing is stored until you continue.</p>
+        <?php else: ?>
+            <p class="hint" id="status" role="status">Collecting details…</p>
+        <?php endif; ?>
+    </section>
+
+    <noscript>
+        <p class="nojs">JavaScript is disabled. <a href="<?= $e($redirect) ?>">Continue to the site</a>.</p>
+    </noscript>
+</main>
+<script src="assets/app.js" defer></script>
+</body>
+</html>

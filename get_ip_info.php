@@ -1,33 +1,81 @@
 <?php
-header('Content-Type: application/json');
 
-// Function to get the user's IP address
-function getUserIpAddr() {
-    if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-        return $_SERVER['HTTP_CLIENT_IP'];
-    } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-        return $_SERVER['HTTP_X_FORWARDED_FOR'];
-    } else {
-        return $_SERVER['REMOTE_ADDR'];
+declare(strict_types=1);
+
+use App\Http\HttpException;
+use App\Http\JsonResponse;
+use App\Http\Request;
+use App\Support\Dns;
+
+/** @var \App\App $app */
+$app = require __DIR__ . '/bootstrap.php';
+
+$config = $app->config;
+$logger = $app->logger;
+
+try {
+    $request = Request::capture($config->int('security.max_payload_bytes', 65_536));
+
+    if (!in_array($request->method, ['GET', 'HEAD'], true)) {
+        throw new HttpException(405, 'Only GET requests are accepted.', 'method_not_allowed');
     }
+
+    $ip = $request->clientIp($config->stringList('security.trusted_proxies'));
+
+    $rate = $app->limiter->hit(
+        'ip:' . $ip,
+        $config->int('security.rate_limit_max', 12),
+        $config->int('security.rate_limit_window', 60),
+    );
+
+    if (!$rate['allowed']) {
+        JsonResponse::send(
+            ['status' => 'error', 'code' => 'rate_limited', 'message' => 'Too many requests. Please slow down.'],
+            429,
+            ['Retry-After' => (string) $rate['retry_after']],
+        );
+    }
+
+    $geo = $app->geo->lookup($ip);
+    $hostName = $config->bool('geo.reverse_dns', false) ? Dns::reverse($ip) : null;
+
+    $logger->debug('ip info served', [
+        'ip' => $ip,
+        'source' => $geo['source'],
+        'cached' => $geo['cached'],
+    ]);
+
+    JsonResponse::send([
+        'ip' => $ip,
+        'country' => $geo['country'],
+        'region' => $geo['region'],
+        'city' => $geo['city'],
+        'hostName' => $hostName,
+        'isp' => $geo['isp'],
+        'asn' => $geo['asn'],
+        'latitude' => $geo['latitude'],
+        'longitude' => $geo['longitude'],
+        'source' => $geo['source'],
+        'cached' => $geo['cached'],
+    ]);
+} catch (HttpException $exception) {
+    $logger->warning('ip info request rejected', [
+        'status' => $exception->status,
+        'code' => $exception->errorCode,
+    ]);
+
+    JsonResponse::error(
+        $exception->getMessage(),
+        $exception->status,
+        $exception->errorCode,
+        [],
+        $exception->status === 405 ? ['Allow' => 'GET, HEAD'] : [],
+    );
+} catch (\Throwable $exception) {
+    $logger->error('ip info lookup failed', [
+        'exception' => $exception::class,
+        'message' => $exception->getMessage(),
+    ]);
+
+    JsonResponse::error('Unable to resolve IP information.', 500, 'internal_error');
 }
-
-// Get the user's IP address
-$user_ip = getUserIpAddr();
-
-// Get location info based on IP address using ip-api.com
-$api_url = "http://ip-api.com/json/{$user_ip}";
-$location_info = file_get_contents($api_url);
-$location_info = json_decode($location_info, true);
-
-// Prepare the response
-$response = array(
-    'ip' => $user_ip,
-    'country' => $location_info['country'] ?? 'Unknown',
-    'city' => $location_info['city'] ?? 'Unknown',
-    'hostName' => gethostbyaddr($user_ip),
-    'isp' => $location_info['isp'] ?? 'Unknown'
-);
-
-echo json_encode($response);
-?>
