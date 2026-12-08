@@ -244,6 +244,35 @@ try {
         'discord payload includes display and refresh rate',
         str_contains($hardwareFields, '2560×1440') && str_contains($hardwareFields, '144 Hz'),
     );
+
+    $legacyPayload = $buildPayload->invoke($discord, [
+        'id' => 'req126',
+        'received_at' => gmdate('c'),
+        'client' => [
+            'consent' => 'yes',
+            'hardware_concurrency' => '8',
+            'device_memory' => '4',
+            'platform' => 'Win32',
+            'connection' => '3g',
+            'gpu' => 'Legacy GPU',
+            'touch_screen' => 'Yes',
+        ],
+        'server' => ['ip' => '203.0.113.9', 'country' => 'Testland'],
+    ]);
+    $legacyFields = implode(' | ', array_map(
+        static fn (array $field): string => $field['name'] . '=' . $field['value'],
+        $legacyPayload['embeds'][0]['fields'] ?? [],
+    ));
+
+    check(
+        'discord falls back to legacy client hardware',
+        str_contains($legacyFields, '8 logical cores')
+        && str_contains($legacyFields, '~4 GB RAM')
+        && str_contains($legacyFields, 'Win32')
+        && str_contains($legacyFields, '3g')
+        && str_contains($legacyFields, 'Legacy GPU'),
+    );
+    check('discord legacy touch fallback', str_contains($legacyFields, 'Touch: Yes'));
 } finally {
     removeTree($tmp);
 }

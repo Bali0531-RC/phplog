@@ -11,6 +11,10 @@ $e = static fn (string $value): string => htmlspecialchars($value, ENT_QUOTES | 
 $requireConsent = $config->bool('privacy.require_consent', false);
 $noticeText = $config->string('privacy.notice_text');
 $noticeUrl = $config->string('privacy.notice_url');
+$assetVersion = static function (string $asset): string {
+    $path = __DIR__ . '/../../' . $asset;
+    return is_file($path) ? (string) filemtime($path) : '1';
+};
 ?>
 <!doctype html>
 <html lang="en">
@@ -19,7 +23,7 @@ $noticeUrl = $config->string('privacy.notice_url');
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= $requireConsent ? 'Before you continue' : 'Please wait…' ?></title>
-    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/style.css?v=<?= $e($assetVersion('assets/style.css')) ?>">
 </head>
 <body>
 <main
@@ -55,6 +59,6 @@ $noticeUrl = $config->string('privacy.notice_url');
         <p class="nojs">JavaScript is disabled. <a href="<?= $e($redirect) ?>">Continue to the site</a>.</p>
     </noscript>
 </main>
-<script src="assets/app.js" defer></script>
+<script src="assets/app.js?v=<?= $e($assetVersion('assets/app.js')) ?>" defer></script>
 </body>
 </html>

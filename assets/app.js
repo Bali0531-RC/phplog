@@ -9,7 +9,8 @@
     const endpoint = root.dataset.logEndpoint || 'log_user_info.php';
     const redirectUrl = root.dataset.redirect || '/';
     const requireConsent = root.dataset.requireConsent === '1';
-    const collectDevice = root.dataset.collectDevice === '1';
+    // Default to on so a stale template cannot silently disable collection.
+    const collectDevice = root.dataset.collectDevice !== '0';
     const statusEl = document.getElementById('status');
     const button = document.getElementById('consent-button');
 

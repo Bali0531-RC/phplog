@@ -81,52 +81,102 @@ final class DiscordNotifier
             (string) ($server['country'] ?? ''),
         ], static fn (string $value): bool => $value !== '' && $value !== 'Unknown'))) ?: 'Unknown';
 
+        // Prefer the device block, but fall back to the legacy client fields so
+        // visitors running a cached/older app.js still show useful hardware info.
+        $cpuCores = $this->cleanValue($device['cpu_cores'] ?? '');
+        if ($cpuCores === '') {
+            $cpuCores = $this->cleanValue($client['hardware_concurrency'] ?? '');
+        }
+
+        $ram = $this->cleanValue($device['device_memory_gb'] ?? '');
+        if ($ram === '') {
+            $ram = $this->cleanValue($client['device_memory'] ?? '');
+        }
+
+        $audio = $this->cleanValue($device['audio_sample_rate'] ?? '');
         $cpuRam = $this->joinParts([
-            ($device['cpu_cores'] ?? '') !== '' ? ($device['cpu_cores'] . ' logical cores') : '',
-            ($device['device_memory_gb'] ?? '') !== '' ? ('~' . $device['device_memory_gb'] . ' GB RAM') : '',
-            ($device['audio_sample_rate'] ?? '') !== '' ? ($device['audio_sample_rate'] . ' Hz audio') : '',
+            $cpuCores !== '' ? ($cpuCores . ' logical cores') : '',
+            $ram !== '' ? ('~' . $ram . ' GB RAM') : '',
+            $audio !== '' ? ($audio . ' Hz audio') : '',
         ]);
 
-        $gpu = trim((string) ($device['webgpu_description'] ?? ''));
-        if ($gpu === '' || strcasecmp($gpu, 'Unknown') === 0) {
-            $gpu = $this->joinParts(array_values(array_filter([
-                (string) ($device['webgpu_vendor'] ?? ''),
-                (string) ($device['webgpu_architecture'] ?? ''),
-                (string) ($device['webgpu_device'] ?? ''),
-            ], static fn (string $value): bool => !in_array(strtolower($value), ['', 'unknown', 'unsupported'], true))));
+        $gpu = $this->cleanValue($device['webgpu_description'] ?? '');
+        if ($gpu === '') {
+            $gpu = $this->joinParts([
+                $this->cleanValue($device['webgpu_vendor'] ?? ''),
+                $this->cleanValue($device['webgpu_architecture'] ?? ''),
+                $this->cleanValue($device['webgpu_device'] ?? ''),
+            ]);
         }
-        if ($gpu === '' || $gpu === 'Unknown') {
-            $gpu = (string) ($device['gpu_renderer'] ?? $client['gpu'] ?? 'Unknown');
+        if ($gpu === 'Unknown') {
+            $gpu = $this->cleanValue($device['gpu_renderer'] ?? '');
         }
+        if ($gpu === '') {
+            $gpu = $this->cleanValue($client['gpu'] ?? '');
+        }
+        if ($gpu === '') {
+            $gpu = 'Unknown';
+        }
+
+        $uaArch = $this->cleanValue($device['ua_architecture'] ?? '');
+        $uaBits = $this->cleanValue($device['ua_bitness'] ?? '');
+        $uaPlatform = $this->joinParts([
+            $this->cleanValue($device['ua_platform'] ?? ''),
+            $this->cleanValue($device['ua_platform_version'] ?? ''),
+        ], ' ');
 
         $archPlatform = $this->joinParts([
-            (string) ($device['ua_architecture'] ?? ''),
-            ($device['ua_bitness'] ?? '') !== '' ? ($device['ua_bitness'] . '-bit') : '',
-            $this->joinParts([
-                (string) ($device['ua_platform'] ?? ''),
-                (string) ($device['ua_platform_version'] ?? ''),
-            ], ' '),
+            $uaArch,
+            $uaBits !== '' ? ($uaBits . '-bit') : '',
+            $uaPlatform,
         ]);
+        if ($archPlatform === 'Unknown') {
+            $archPlatform = $this->cleanValue($client['platform'] ?? '');
+        }
+        if ($archPlatform === '') {
+            $archPlatform = $this->cleanValue($client['operating_system'] ?? '');
+        }
+        if ($archPlatform === '') {
+            $archPlatform = 'Unknown';
+        }
 
+        $screenWidth = $this->cleanValue($device['screen_width'] ?? '');
+        $screenHeight = $this->cleanValue($device['screen_height'] ?? '');
+        $screen = $screenWidth !== '' && $screenHeight !== ''
+            ? ($screenWidth . '×' . $screenHeight)
+            : $this->cleanValue($client['screen_size'] ?? '');
+        $refresh = $this->cleanValue($device['refresh_rate_hz'] ?? '');
+        $colourDepth = $this->cleanValue($device['screen_color_depth'] ?? '');
+        $colourGamut = $this->cleanValue($device['colour_gamut'] ?? '');
         $display = $this->joinParts([
-            isset($device['screen_width'], $device['screen_height'])
-                ? ($device['screen_width'] . '×' . $device['screen_height'])
-                : (string) ($client['screen_size'] ?? 'Unknown'),
-            ($device['refresh_rate_hz'] ?? '') !== '' ? ($device['refresh_rate_hz'] . ' Hz') : '',
-            ($device['screen_color_depth'] ?? '') !== '' ? ($device['screen_color_depth'] . '-bit') : '',
-            (string) ($device['colour_gamut'] ?? ''),
+            $screen,
+            $refresh !== '' ? ($refresh . ' Hz') : '',
+            $colourDepth !== '' ? ($colourDepth . '-bit') : '',
+            $colourGamut,
         ]);
 
+        $connectionType = $this->cleanValue($device['connection_type'] ?? '');
+        if ($connectionType === '') {
+            $connectionType = $this->cleanValue($client['connection'] ?? '');
+        }
+        $rtt = $this->cleanValue($device['connection_rtt'] ?? '');
+        $downlink = $this->cleanValue($device['connection_downlink'] ?? '');
         $network = $this->joinParts([
-            (string) ($device['connection_type'] ?? $client['connection'] ?? 'Unknown'),
-            ($device['connection_rtt'] ?? '') !== '' ? ($device['connection_rtt'] . ' ms RTT') : '',
-            ($device['connection_downlink'] ?? '') !== '' ? ($device['connection_downlink'] . ' Mbps') : '',
+            $connectionType,
+            $rtt !== '' ? ($rtt . ' ms RTT') : '',
+            $downlink !== '' ? ($downlink . ' Mbps') : '',
         ]);
 
+        $pointer = $this->cleanValue($device['pointer'] ?? '');
+        $touchPoints = $this->cleanValue($device['max_touch_points'] ?? '');
         $input = $this->joinParts([
-            ($device['pointer'] ?? '') !== '' ? ($device['pointer'] . ' pointer') : '',
-            ($device['max_touch_points'] ?? '') !== '' ? ($device['max_touch_points'] . ' touch points') : '',
+            $pointer !== '' ? ($pointer . ' pointer') : '',
+            $touchPoints !== '' ? ($touchPoints . ' touch points') : '',
         ]);
+        if ($input === 'Unknown') {
+            $touch = $this->cleanValue($client['touch_screen'] ?? '');
+            $input = $touch !== '' ? ('Touch: ' . $touch) : 'Unknown';
+        }
 
         $fields = [
             ['name' => 'IP address', 'value' => (string) ($server['ip'] ?? 'Unknown'), 'inline' => true],
@@ -157,6 +207,13 @@ final class DiscordNotifier
             // Empty parse still renders mentions but notifies nobody.
             'allowed_mentions' => ['parse' => [], 'users' => []],
         ];
+    }
+
+    private function cleanValue(mixed $value): string
+    {
+        $value = trim((string) $value);
+
+        return in_array(strtolower($value), ['', 'unknown', 'unsupported', 'no adapter'], true) ? '' : $value;
     }
 
     /**

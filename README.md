@@ -216,6 +216,25 @@ library and document it properly.
 - **Discord:** a compact summary (CPU/RAM, GPU, architecture/platform, display,
   network, input) — not the full object.
 
+### Troubleshooting: new fields show "Unknown"
+
+If Discord still shows `CPU / RAM: Unknown` after deploying:
+
+1. Make sure `assets/app.js` and `app/views/wait.php` were uploaded too — the
+   server-side Discord fields can update while visitors still run a cached
+   `app.js`.
+2. Hard-refresh the page (or use a private window). Asset URLs now include a
+   `?v=<filemtime>` query string, so a normal reload fetches the new script.
+3. Check the page source for `data-collect-device="1"` and the admin JSON
+   details for a non-empty `device` block.
+4. If the `device` block is present but the fields are missing, confirm
+   `COLLECT_DEVICE_SIGNALS` is not set to `false` in `.env`.
+
+Older/cached clients still fall back to the legacy `hardware_concurrency`,
+`device_memory`, `platform`, `connection`, `gpu` and `touch_screen` client
+fields, so CPU/RAM and platform can still appear even before the new script is
+picked up.
+
 ## Configuration
 
 Everything is environment-driven. Copy `.env.example` to `.env`, or set real

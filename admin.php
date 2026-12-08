@@ -27,6 +27,10 @@ $escape = static fn (mixed $value): string => htmlspecialchars(
     'UTF-8'
 );
 
+$styleVersion = is_file(__DIR__ . '/assets/style.css')
+    ? (string) filemtime(__DIR__ . '/assets/style.css')
+    : '1';
+
 if (($_GET['logout'] ?? '') !== '') {
     setcookie($cookieName, '', [
         'expires' => time() - 3600,
@@ -85,7 +89,7 @@ if (!$authenticated) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Sign in · phplog</title>
-    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/style.css?v=<?= $escape($styleVersion) ?>">
 </head>
 <body>
 <main class="login">
@@ -156,7 +160,7 @@ if (!headers_sent()) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Visitors · phplog</title>
-    <link rel="stylesheet" href="assets/style.css">
+    <link rel="stylesheet" href="assets/style.css?v=<?= $escape($styleVersion) ?>">
 </head>
 <body class="admin-page">
 <main class="admin-wrap">
