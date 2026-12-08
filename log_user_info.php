@@ -52,6 +52,9 @@ try {
 
     $input = $request->json($maxBytes);
     $client = $app->normalizer->sanitizeClient($input);
+    $device = $config->bool('privacy.collect_device', true)
+        ? $app->normalizer->sanitizeDevice(is_array($input['device'] ?? null) ? $input['device'] : [])
+        : [];
 
     $consent = in_array($client['consent'] ?? '', ['1', 'true', 'yes'], true);
     if ($config->bool('privacy.require_consent', false) && !$consent) {
@@ -90,9 +93,11 @@ try {
         'secure' => $request->isSecure(),
     ];
 
-    $record = $app->normalizer->buildRecord($client, $server);
+    $record = $app->normalizer->buildRecord($client, $server, $device);
     $record['meta'] = [
         'consent_required' => $config->bool('privacy.require_consent', false),
+        'device_signals' => $config->bool('privacy.collect_device', true),
+        'device_signal_count' => count($device),
         'storage_backend' => 'ndjson',
     ];
 
@@ -119,6 +124,7 @@ try {
         'stored' => $stored,
         'storage_error' => $storageError,
         'consent' => $consent,
+        'device_signals' => count($device),
         'geo_source' => $geo['source'],
         'geo_cached' => $geo['cached'],
         'geo_ms' => $geoMs,

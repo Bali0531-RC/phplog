@@ -118,7 +118,11 @@ if (($_GET['format'] ?? '') === 'csv') {
         fputcsv($out, [
             'received_at', 'id', 'ip', 'country', 'region', 'city', 'isp', 'asn',
             'browser', 'operating_system', 'screen_size', 'viewport', 'time_zone',
-            'language', 'battery', 'charging', 'gpu', 'referrer', 'consent', 'reverse_dns',
+            'language', 'battery', 'charging', 'gpu', 'cpu_cores', 'device_memory_gb',
+            'ua_architecture', 'ua_bitness', 'ua_platform', 'ua_platform_version',
+            'screen_width', 'screen_height', 'refresh_rate_hz', 'webgpu_description',
+            'connection_type', 'connection_rtt', 'media_audio_inputs', 'media_video_inputs',
+            'audio_sample_rate', 'referrer', 'consent', 'reverse_dns',
         ], ',', '"', '');
 
         foreach ($records as $record) {
@@ -184,6 +188,8 @@ if (!headers_sent()) {
                     <th>Location</th>
                     <th>ISP / ASN</th>
                     <th>Device</th>
+                    <th>CPU / RAM</th>
+                    <th>GPU</th>
                     <th>Screen</th>
                     <th>Consent</th>
                     <th>Details</th>
@@ -193,12 +199,21 @@ if (!headers_sent()) {
                 <?php foreach ($records as $record): ?>
                     <?php
                     $client = is_array($record['client'] ?? null) ? $record['client'] : [];
+                    $device = is_array($record['device'] ?? null) ? $record['device'] : [];
                     $server = is_array($record['server'] ?? null) ? $record['server'] : [];
                     $location = implode(', ', array_filter([
                         (string) ($server['city'] ?? ''),
                         (string) ($server['region'] ?? ''),
                         (string) ($server['country'] ?? ''),
                     ], static fn (string $value): bool => $value !== '' && $value !== 'Unknown'));
+                    $cpuRam = implode(' · ', array_filter([
+                        ($device['cpu_cores'] ?? '') !== '' ? ($device['cpu_cores'] . ' cores') : '',
+                        ($device['device_memory_gb'] ?? '') !== '' ? ('~' . $device['device_memory_gb'] . ' GB') : '',
+                    ], static fn (string $value): bool => $value !== ''));
+                    $gpu = trim((string) ($device['webgpu_description'] ?? ''));
+                    if ($gpu === '') {
+                        $gpu = trim((string) ($device['gpu_renderer'] ?? $client['gpu'] ?? ''));
+                    }
                     ?>
                     <tr>
                         <td class="mono"><?= $escape($record['received_at'] ?? '') ?></td>
@@ -206,6 +221,8 @@ if (!headers_sent()) {
                         <td><?= $escape($location !== '' ? $location : 'Unknown') ?></td>
                         <td><?= $escape(trim(($server['isp'] ?? 'Unknown') . ' ' . ($server['asn'] ?? ''))) ?></td>
                         <td><?= $escape(trim(($client['operating_system'] ?? 'Unknown') . ' · ' . ($client['browser'] ?? 'Unknown'))) ?></td>
+                        <td><?= $escape($cpuRam !== '' ? $cpuRam : 'Unknown') ?></td>
+                        <td class="truncate" title="<?= $escape($gpu) ?>"><?= $escape($gpu !== '' ? mb_substr($gpu, 0, 48, 'UTF-8') : 'Unknown') ?></td>
                         <td><?= $escape($client['screen_size'] ?? 'Unknown') ?></td>
                         <td><span class="pill"><?= $escape($client['consent'] ?? 'no') ?></span></td>
                         <td>
@@ -233,6 +250,7 @@ exit;
 function flattenRecord(array $record): array
 {
     $client = is_array($record['client'] ?? null) ? $record['client'] : [];
+    $device = is_array($record['device'] ?? null) ? $record['device'] : [];
     $server = is_array($record['server'] ?? null) ? $record['server'] : [];
 
     $value = static fn (array $source, string $key): string => is_scalar($source[$key] ?? null)
@@ -257,6 +275,21 @@ function flattenRecord(array $record): array
         $value($client, 'battery'),
         $value($client, 'charging'),
         $value($client, 'gpu'),
+        $value($device, 'cpu_cores'),
+        $value($device, 'device_memory_gb'),
+        $value($device, 'ua_architecture'),
+        $value($device, 'ua_bitness'),
+        $value($device, 'ua_platform'),
+        $value($device, 'ua_platform_version'),
+        $value($device, 'screen_width'),
+        $value($device, 'screen_height'),
+        $value($device, 'refresh_rate_hz'),
+        $value($device, 'webgpu_description'),
+        $value($device, 'connection_type'),
+        $value($device, 'connection_rtt'),
+        $value($device, 'media_audio_inputs'),
+        $value($device, 'media_video_inputs'),
+        $value($device, 'audio_sample_rate'),
         $value($client, 'referrer'),
         $value($client, 'consent'),
         $value($server, 'reverse_dns'),

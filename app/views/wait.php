@@ -28,6 +28,7 @@ $noticeUrl = $config->string('privacy.notice_url');
     data-log-endpoint="log_user_info.php"
     data-redirect="<?= $e($redirect) ?>"
     data-require-consent="<?= $requireConsent ? '1' : '0' ?>"
+    data-collect-device="<?= $config->bool('privacy.collect_device', true) ? '1' : '0' ?>"
 >
     <section class="card" aria-live="polite">
         <div class="spinner" aria-hidden="true"></div>

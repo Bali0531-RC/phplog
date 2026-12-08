@@ -48,12 +48,13 @@ final class Config
             'security.rate_limit_window' => self::toInt(Env::get('RATE_LIMIT_WINDOW'), 60),
 
             'privacy.require_consent' => self::toBool(Env::get('REQUIRE_CONSENT'), false),
+            'privacy.collect_device' => self::toBool(Env::get('COLLECT_DEVICE_SIGNALS'), true),
             'privacy.notice_url' => (string) Env::get('PRIVACY_NOTICE_URL', ''),
             'privacy.notice_text' => (string) Env::get(
                 'PRIVACY_NOTICE_TEXT',
                 'This page records technical information about your device and connection '
-                . '(such as IP address, approximate location, browser and screen details) '
-                . 'for security and analytics.'
+                . '(such as IP address, approximate location, browser, device capabilities '
+                . 'and screen details) for security and analytics.'
             ),
 
             'geo.enabled' => self::toBool(Env::get('GEO_ENABLED'), true),

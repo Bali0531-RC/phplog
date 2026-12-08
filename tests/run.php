@@ -70,6 +70,7 @@ try {
     $defaultConfig = Config::fromEnvironment(dirname(__DIR__));
     check('consent gate is off by default', $defaultConfig->bool('privacy.require_consent') === false);
     check('referrer mentions default on', $defaultConfig->bool('discord.mention_referrer') === true);
+    check('device signals default on', $defaultConfig->bool('privacy.collect_device') === true);
 
     Env::set('REQUIRE_CONSENT', 'true');
     $config = Config::fromEnvironment(dirname(__DIR__));
@@ -103,6 +104,26 @@ try {
     check('unknown keys dropped', !array_key_exists('evil', $client));
     check('length is capped', mb_strlen($client['gpu'], 'UTF-8') === 200);
     check('boolean consent cast to scalar', ($client['consent'] ?? '') === '1');
+
+    $device = $normalizer->sanitizeDevice([
+        'cpu_cores' => '16',
+        'webgpu_description' => str_repeat('g', 300),
+        'gpu_renderer' => "NVIDIA\nRTX",
+        'unknown_device_key' => 'drop me',
+        'api_usb' => true,
+        'nested' => ['x' => 'y'],
+    ]);
+
+    check('device whitelist accepts known keys', ($device['cpu_cores'] ?? '') === '16');
+    check('device value is capped', mb_strlen($device['webgpu_description'], 'UTF-8') === 200);
+    check('device control characters stripped', !str_contains($device['gpu_renderer'], "\n"));
+    check('unknown device keys dropped', !array_key_exists('unknown_device_key', $device));
+    check('nested device values dropped', !array_key_exists('nested', $device));
+    check('device boolean cast to scalar', ($device['api_usb'] ?? '') === '1');
+
+    $record = $normalizer->buildRecord($client, ['request_id' => 'req1'], $device);
+    check('record embeds device block', ($record['device']['cpu_cores'] ?? '') === '16');
+    check('record keeps schema version', ($record['schema'] ?? 0) === 2);
 
     echo "RateLimiter\n";
     $limiter = new RateLimiter($tmp . '/rl', $logger);
@@ -192,6 +213,36 @@ try {
     check(
         'non-ID ref stays plain text',
         !str_contains((string) json_encode($textPayload), '<@'),
+    );
+
+    $hardwarePayload = $buildPayload->invoke($discord, [
+        'id' => 'req125',
+        'received_at' => gmdate('c'),
+        'client' => ['consent' => 'yes'],
+        'device' => [
+            'cpu_cores' => '16',
+            'device_memory_gb' => '32',
+            'webgpu_description' => 'NVIDIA GeForce RTX 4090',
+            'screen_width' => '2560',
+            'screen_height' => '1440',
+            'refresh_rate_hz' => '144',
+            'connection_type' => '4g',
+        ],
+        'server' => ['ip' => '203.0.113.9', 'country' => 'Testland'],
+    ]);
+    $hardwareFields = implode(' | ', array_map(
+        static fn (array $field): string => $field['name'] . '=' . $field['value'],
+        $hardwarePayload['embeds'][0]['fields'] ?? [],
+    ));
+
+    check(
+        'discord payload includes CPU and RAM',
+        str_contains($hardwareFields, '16 logical cores') && str_contains($hardwareFields, '~32 GB RAM'),
+    );
+    check('discord payload includes GPU', str_contains($hardwareFields, 'NVIDIA GeForce RTX 4090'));
+    check(
+        'discord payload includes display and refresh rate',
+        str_contains($hardwareFields, '2560×1440') && str_contains($hardwareFields, '144 Hz'),
     );
 } finally {
     removeTree($tmp);

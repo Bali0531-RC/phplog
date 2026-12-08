@@ -238,6 +238,12 @@ tbody tr:hover {
     font-size: 0.78rem;
 }
 
+.truncate {
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
 .empty {
     padding: 40px;
     color: var(--muted);
